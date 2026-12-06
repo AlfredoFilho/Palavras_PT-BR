@@ -1,37 +1,37 @@
-import pysqlite3 as sqlite3
+"""Delete words from the database (exact match).
 
-# Define the word to be deleted
-word_to_delete = "nova_palavra"
+Usage:
+    python db_delete.py palavra
+    python db_delete.py palavra1 palavra2 palavra3
+"""
 
-dbFileName = "../Palavras_PT-BR.db"
+import argparse
+from contextlib import closing
+from pathlib import Path
 
-deleteQuery = 'DELETE FROM words WHERE word = ?'
+from common import DB_PATH, connect, normalize_word, sqlite3, use_utf8_output
 
-try:
-    # Establish a connection to the SQLite database
-    connection = sqlite3.connect(dbFileName)
-    cursor = connection.cursor()
 
-    # Execute the SQL query to delete records from the 'words' table based on the criterion
-    cursor.execute(deleteQuery, (word_to_delete,))
+def main():
+    use_utf8_output()
+    parser = argparse.ArgumentParser(description="Delete words from the database.")
+    parser.add_argument("words", nargs="+", help="words to delete")
+    parser.add_argument("--db", type=Path, default=DB_PATH, help="database file")
+    args = parser.parse_args()
 
-    # Check how many records were affected (deleted)
-    deleted_count = cursor.rowcount
+    total = 0
+    try:
+        with closing(connect(args.db)) as connection, connection:
+            for raw_word in args.words:
+                word = normalize_word(raw_word)
+                deleted = connection.execute("DELETE FROM words WHERE word = ?", (word,)).rowcount
+                total += deleted
+                print(f"'{word}': {deleted} deleted." if deleted else f"'{word}': not found.")
+    except sqlite3.Error as e:
+        raise SystemExit(f"SQLite error: {e}")
 
-    if deleted_count > 0:
-        # If records were deleted, commit the transaction and print a success message
-        connection.commit()
-        print(f"Total records deleted: {deleted_count}.\nQuery: {deleteQuery}")
-    else:
-        print(f"No records were found.\nQuery: {deleteQuery}")
+    print(f"Total deleted: {total}.")
 
-except sqlite3.Error as e:
-    # Handle SQLite-specific errors
-    print(f"SQLite Error: {e}")
-except Exception as e:
-    # Handle other general exceptions
-    print(f"An error occurred: {e}")
-finally:
-    # Ensure the connection is closed
-    if connection:
-        connection.close()
+
+if __name__ == "__main__":
+    main()

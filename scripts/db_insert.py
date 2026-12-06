@@ -1,37 +1,39 @@
-import pysqlite3 as sqlite3
+"""Insert words into the database (words that already exist are skipped).
 
-# Define a new word to be inserted into the database
-newWord = "nova_palavra"
+Usage:
+    python db_insert.py palavra
+    python db_insert.py palavra1 palavra2 palavra3
+"""
 
-dbFileName = "../Palavras_PT-BR.db"
+import argparse
+from contextlib import closing
+from pathlib import Path
 
-try:
-    # Establish a connection to the SQLite database
-    connection = sqlite3.connect(dbFileName)
-    cursor = connection.cursor()
+from common import DB_PATH, connect, normalize_word, sqlite3, use_utf8_output
 
-    # newWord to lowercase
-    newWord = newWord.lower()
 
-    # Check if the word already exists in the 'words' table
-    cursor.execute('SELECT word FROM words WHERE word = ?', (newWord,))
-    existing_word = cursor.fetchone()
+def main():
+    use_utf8_output()
+    parser = argparse.ArgumentParser(description="Insert words into the database.")
+    parser.add_argument("words", nargs="+", help="words to insert")
+    parser.add_argument("--db", type=Path, default=DB_PATH, help="database file")
+    args = parser.parse_args()
 
-    if existing_word is None:
-        # If the word doesn't exist, insert it into the 'words' table
-        cursor.execute('INSERT INTO words (word) VALUES (?)', (newWord,))
-        connection.commit()
-        print(f"Word '{newWord}' successfully inserted into the SQLite database!")
-    else:
-        # If the word already exists, print a message
-        print(f"Word '{newWord}' already exists in the SQLite database.")
-except sqlite3.Error as e:
-    # Handle SQLite-specific errors
-    print(f"SQLite Error: {e}")
-except Exception as e:
-    # Handle other general exceptions
-    print(f"An error occurred: {e}")
-finally:
-    # Ensure the connection is closed
-    if connection:
-        connection.close()
+    try:
+        with closing(connect(args.db)) as connection, connection:
+            for raw_word in args.words:
+                word = normalize_word(raw_word)
+                if not word:
+                    continue
+                exists = connection.execute("SELECT 1 FROM words WHERE word = ? LIMIT 1", (word,)).fetchone()
+                if exists:
+                    print(f"'{word}' already exists.")
+                else:
+                    connection.execute("INSERT INTO words (word) VALUES (?)", (word,))
+                    print(f"'{word}' inserted.")
+    except sqlite3.Error as e:
+        raise SystemExit(f"SQLite error: {e}")
+
+
+if __name__ == "__main__":
+    main()
