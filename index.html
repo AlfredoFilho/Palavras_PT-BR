@@ -7,6 +7,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
 
     <meta name="author" content="Palavras_PT-BR" />
     <meta name="keywords" content="Brazil, Brasil, Words, Palavras, PT-BR" />
@@ -30,6 +31,16 @@
     <meta property="og:title" content="Palavras_PT-BR" />
     <meta property="og:description" content="Brazilian Portuguese words" />
 
+    <!-- Theme: applied before the page paints, so there is no light flash in dark mode -->
+    <script>
+        (function () {
+            var saved = null;
+            try { saved = localStorage.getItem("theme"); } catch (e) { }
+            var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+            document.documentElement.dataset.theme = dark ? "dark" : "light";
+        })();
+    </script>
+
     <!-- CSS Stylesheets -->
     <link rel="stylesheet" href="./assets/css/styles.css">
     <link rel="stylesheet" href="./assets/css/highlight_dracula.css">
@@ -39,68 +50,164 @@
     <script src="./assets/js/highlight.min.js"></script>
     <script src="./assets/js/scripts.js"></script>
 
-    <!-- Highlight.js Initialization -->
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            hljs.highlightAll();
-        });
-    </script>
-
     <!-- favicon -->
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
 </head>
 
-
 <body>
-    <h3 id="wordsTitle">Palavras do português brasileiro</h3>
-    <script>
-        const locale = (navigator.language || '').toLowerCase();
-        if (!locale.startsWith('pt')) {
-            const h3Element = document.getElementById('wordsTitle');
-            h3Element.textContent = 'Brazilian Portuguese words';
-        }
-    </script>
+    <header class="topbar">
+        <div class="container topbarInner">
+            <a class="brand" href="./">
+                <img src="./assets/favicon.svg" alt="" width="36" height="36">
+                <span>
+                    <span class="brandTitle" data-i18n="title">Palavras do português brasileiro</span>
+                    <span id="totalRows" class="brandSub">&nbsp;</span>
+                </span>
+            </a>
+            <nav class="topActions">
+                <a class="iconButton" href="https://github.com/AlfredoFilho/Palavras_PT-BR" target="_blank"
+                    rel="noopener" aria-label="GitHub" title="GitHub">
+                    <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true">
+                        <path fill="currentColor"
+                            d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+                    </svg>
+                </a>
+                <button id="themeToggle" class="iconButton" type="button">
+                    <!-- Moon: shown in light mode -->
+                    <svg class="iconMoon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                        <path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+                    </svg>
+                    <!-- Sun: shown in dark mode -->
+                    <svg class="iconSun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4.5" fill="currentColor" />
+                        <g stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                            <path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" />
+                        </g>
+                    </svg>
+                </button>
+            </nav>
+        </div>
+    </header>
 
-    <table>
-        <tr>
-            <th>Table: words <span id="totalRows"></span></th>
-        </tr>
-        <tr>
-            <th>id</th>
-            <th>word</th>
-        </tr>
-        <tr>
-            <td>INTEGER</td>
-            <td>TEXT</td>
-        </tr>
-    </table>
-    <p>
-        <label style="display: block;">Enter query:</label>
-        <input id="inputQuery" type="text" value='SELECT * FROM words WHERE word LIKE "%lho"'
-            placeholder="SELECT COUNT(*) as totalRows FROM words"><br>
-        <button id="buttonExecute" onclick='executeWithLoader()' disabled>Execute</button><br>
+    <main class="container">
 
-        <span id="downloadProgress">
+        <div id="downloadProgress" class="card progressCard">
             <progress id="downloadBar"></progress>
             <span id="downloadStatus">Loading...</span>
-        </span>
+        </div>
 
-        Because the database is very large, queries on the website have a LIMIT of 100000, to perform the complete query, use the <a href="https://github.com/AlfredoFilho/Palavras_PT-BR/tree/master/scripts" target="_blank">scripts in the repository</a>.
-    </p>
+        <div class="toolGrid">
+            <!-- Simple search: no SQL needed -->
+            <form id="simpleSearch" class="card">
+                <h2 data-i18n="simpleSearchTitle">Simple search</h2>
+                <!-- Search type: segmented buttons (radio group) -->
+                <div class="segmented" role="radiogroup" data-i18n-aria="searchModeLabel" aria-label="Search type">
+                    <label><input type="radio" name="searchMode" value="starts" checked><span
+                            data-i18n="modeStarts">Starts with</span></label>
+                    <label><input type="radio" name="searchMode" value="ends"><span
+                            data-i18n="modeEnds">Ends with</span></label>
+                    <label><input type="radio" name="searchMode" value="contains"><span
+                            data-i18n="modeContains">Contains</span></label>
+                    <label><input type="radio" name="searchMode" value="exact"><span
+                            data-i18n="modeExact">Exactly</span></label>
+                </div>
+                <div class="fieldRow">
+                    <input id="searchText" class="field grow" type="text" data-i18n-placeholder="searchTextPlaceholder"
+                        data-i18n-aria="searchTextLabel" placeholder="e.g. casa" autocomplete="off">
+                    <span class="lengthField">
+                        <input id="searchLength" class="field" type="number" min="1" max="100"
+                            data-i18n-aria="lettersLabel" placeholder="–">
+                        <span class="lengthSuffix" data-i18n="lettersSuffix" aria-hidden="true">letters</span>
+                    </span>
+                    <button type="submit" class="button primary needsDb" data-i18n="searchButton" disabled>Search</button>
+                </div>
+                <p class="hint" data-i18n="simpleSearchHint">Fill in the text, the number of letters, or both.</p>
+            </form>
 
-    <pre class="preCodes notranslate" id="preContent" style="display: none;">
-        <span class="titleLang">Result query <span id="resultCount"></span></span>
-        <code id="content" class="language-json"></code>
-    </pre>
+            <!-- Word checker -->
+            <form id="wordCheck" class="card">
+                <h2 data-i18n="checkTitle">Does this word exist?</h2>
+                <div class="fieldRow">
+                    <input id="checkInput" class="field grow" type="text" data-i18n-placeholder="checkPlaceholder"
+                        placeholder="type a word" autocomplete="off">
+                    <button type="submit" class="button primary needsDb" data-i18n="checkButton" disabled>Check</button>
+                </div>
+                <div id="checkResult" role="status"></div>
+            </form>
+        </div>
+
+        <section class="card">
+            <div class="cardHead">
+                <h2 data-i18n="enterQuery">SQL query</h2>
+                <code class="schema" title="Table / Tabela">words (id INTEGER, word TEXT)</code>
+            </div>
+            <div class="fieldRow">
+                <input id="inputQuery" class="field grow mono" type="text" spellcheck="false"
+                    value='SELECT * FROM words WHERE word LIKE "%lho"' placeholder="SELECT COUNT(*) as totalRows FROM words">
+                <button id="buttonExecute" class="button primary" onclick='executeWithLoader()' data-i18n="execute"
+                    disabled>Execute</button>
+            </div>
+
+            <div id="examples">
+                <span class="muted" data-i18n="examplesLabel">Examples:</span>
+                <!-- Example buttons are created by scripts.js -->
+                <button id="buttonRandom" type="button" class="chip accent needsDb" data-i18n="randomButton"
+                    disabled>Random word</button>
+            </div>
+
+            <p class="note">
+                <span data-i18n="limitNote">Because the database is very large, queries on the website have a LIMIT of
+                    100000, to perform the complete query, use the</span>
+                <a href="https://github.com/AlfredoFilho/Palavras_PT-BR/tree/master/scripts" target="_blank"
+                    data-i18n="limitNoteLink">scripts in the repository</a>.
+            </p>
+        </section>
+
+        <section id="preContent" class="resultCard" style="display: none;">
+            <div class="resultHead">
+                <span class="resultTitle"><span data-i18n="resultTitle">Result query</span> <span
+                        id="resultCount"></span></span>
+                <span class="resultActions">
+                    <button id="btnShare" type="button" data-i18n="shareButton">Copy link</button>
+                    <button id="btnCsv" type="button">CSV</button>
+                    <button id="btnTxt" type="button">TXT</button>
+                    <button id="bntCopy" type="button" data-i18n="copyButton">Copy</button>
+                </span>
+            </div>
+            <pre class="notranslate"><code id="content" class="language-json"></code></pre>
+        </section>
+
+        <details id="stats" class="card">
+            <summary data-i18n="statsTitle">Statistics</summary>
+            <div id="statsBody">
+                <div id="statsSummary"></div>
+                <div class="statsCharts">
+                    <section>
+                        <h3 data-i18n="statsByLength">Words by number of letters</h3>
+                        <div id="chartLength" class="barList"></div>
+                    </section>
+                    <section>
+                        <h3 data-i18n="statsByLetter">Words by first letter</h3>
+                        <div id="chartLetter" class="barList"></div>
+                    </section>
+                </div>
+                <p class="note" data-i18n="statsHint">Click a bar to list those words.</p>
+            </div>
+        </details>
+    </main>
+
+    <footer class="container footer">
+        <a href="https://github.com/AlfredoFilho/Palavras_PT-BR" target="_blank" rel="noopener">AlfredoFilho/Palavras_PT-BR</a>
+    </footer>
 
     <div id="errorModal" class="modal">
-        <div class="modal-content">
-            <span class="close" onclick="closeErrorModal()">&times;</span>
+        <div class="modalContent" role="alertdialog">
+            <button type="button" class="close" onclick="closeErrorModal()" aria-label="Close">&times;</button>
             <p id="errorMessage"></p>
         </div>
     </div>
 
-    <div id="loader"></div>
+    <div id="loader"><div class="spinner"></div></div>
 
 </body>
 
