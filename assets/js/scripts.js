@@ -22,7 +22,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // Listen for keydown events in the input element
     input.addEventListener("keydown", function (event) {
         // If the Enter key (key code 13) is pressed, trigger a click on the execute button
-        if (event.keyCode === 13) {
+        if (event.key === "Enter" && !button.disabled) {
             button.click();
         }
     });
@@ -85,9 +85,13 @@ async function start() {
         // Get the total number of rows in the "words" table
         var totalRows = undefined
         const stmtSelectCount = db.prepare("SELECT COUNT(*) AS totalRows FROM words;");
-        while (stmtSelectCount.step()) {
-            const result = stmtSelectCount.getAsObject();
-            totalRows = result.totalRows;
+        try {
+            while (stmtSelectCount.step()) {
+                const result = stmtSelectCount.getAsObject();
+                totalRows = result.totalRows;
+            }
+        } finally {
+            stmtSelectCount.free();
         }
 
         // Display the total number of rows in the HTML element with id "totalRows"
@@ -97,6 +101,7 @@ async function start() {
     } catch (error) {
         // Handle any errors that occur during initialization
         console.error("Error initializing the database:", error);
+        showErrorModal("Error loading the database: " + error.message);
     }
 }
 
@@ -119,11 +124,28 @@ function executeWithLoader() {
     }, 100);
 }
 
+const QUERY_LIMIT = 100000;
+const HIGHLIGHT_MAX_ROWS = 1000;
+
+// Remove string literals and comments so keyword checks only look at SQL code
+function stripLiteralsAndComments(query) {
+    return query
+        .replace(/'(?:[^']|'')*'/g, "''")
+        .replace(/"(?:[^"]|"")*"/g, '""')
+        .replace(/`[^`]*`/g, "``")
+        .replace(/\[[^\]]*\]/g, "[]")
+        .replace(/--[^\n]*/g, " ")
+        .replace(/\/\*[\s\S]*?(\*\/|$)/g, " ");
+}
+
 function findDangerousKeyword(query) {
-    const dangerousKeywords = ["DROP", "DELETE", "UPDATE", "ALTER", "TRUNCATE", "INSERT"];
+    const dangerousKeywords = ["DROP", "DELETE", "UPDATE", "ALTER", "TRUNCATE", "INSERT",
+        "REPLACE", "CREATE", "ATTACH", "DETACH", "VACUUM", "REINDEX"];
+    const code = stripLiteralsAndComments(query);
 
     for (const keyword of dangerousKeywords) {
-        if (query.toUpperCase().includes(keyword)) {
+        // Whole words only, so e.g. LIKE 'drop%' or a column named "updated" is allowed
+        if (new RegExp(String.raw`\b${keyword}\b`, "i").test(code)) {
             return keyword;
         }
     }
@@ -131,58 +153,58 @@ function findDangerousKeyword(query) {
     return null;
 }
 
+function addLimit(query) {
+    if (/\bLIMIT\b/i.test(stripLiteralsAndComments(query))) {
+        return query;
+    }
+    // Drop a trailing semicolon; the newline keeps LIMIT out of a trailing "--" comment
+    return query.trim().replace(/;\s*$/, "") + `\nLIMIT ${QUERY_LIMIT}`;
+}
+
 function executeQuery(inputQuery) {
+    // Check if the input query is empty
+    if (inputQuery.trim() === "") {
+        showErrorModal("Empty query!");
+        return;
+    }
+
+    // If a dangerous keyword is found, show an error message
+    const dangerousKeyword = findDangerousKeyword(inputQuery);
+    if (dangerousKeyword !== null) {
+        showErrorModal(`Query contains dangerous keyword: ${dangerousKeyword}`);
+        return;
+    }
+
+    let stmt = null;
     try {
-        // Check if the input query is empty
-        if (inputQuery.trim() === "") {
-            // Display an alert if the query is empty
-            setTimeout(function () {
-                showErrorModal("Empty query!")
-            }, 500);
-        } else {
-            // Check for dangerous keywords in the input query
-            const dangerousKeyword = findDangerousKeyword(inputQuery);
+        stmt = db.prepare(addLimit(inputQuery));
 
-            // If a dangerous keyword is found, show an error message
-            if (dangerousKeyword !== null) {
-                showErrorModal(`Query contains dangerous keyword: ${dangerousKeyword}`);
-                return;
-            }
-
-            // Check if the query already contains a LIMIT clause
-            if (!/\bLIMIT\b/i.test(inputQuery)) {
-                // If it doesn't, add " LIMIT 100" to the end of the query
-                // Check if there's a semicolon at the end and handle it accordingly
-                if (inputQuery.trim().endsWith(";")) {
-                    inputQuery = inputQuery.trim().slice(0, -1) + " LIMIT 100000;";
-                } else {
-                    inputQuery += " LIMIT 100000";
-                }
-            }
-
-            // Prepare and bind the input query
-            const stmt = db.prepare(inputQuery);
-            stmt.getAsObject({ $start: 1, $end: 1 });
-            stmt.bind({ $start: 1, $end: 2 });
-
-            const data = [];
-
-            // Execute the query and fetch results
-            while (stmt.step()) {
-                const row = stmt.getAsObject();
-                data.push(row);
-            }
-
-            // Display the query results in the HTML content
-            const bodyContent = document.getElementById("content");
-            bodyContent.innerHTML = JSON.stringify(data, null, 2);
-            hljs.highlightAll();
-            document.getElementById("preContent").style.display = "block";
+        const data = [];
+        while (stmt.step()) {
+            data.push(stmt.getAsObject());
         }
+
+        // textContent: results are shown as text, never parsed as HTML
+        const bodyContent = document.getElementById("content");
+        bodyContent.textContent = JSON.stringify(data, null, 2);
+        bodyContent.className = "language-json";
+        delete bodyContent.dataset.highlighted;
+
+        // Highlighting very large results freezes the page, so only small ones are colored
+        if (data.length <= HIGHLIGHT_MAX_ROWS) {
+            hljs.highlightElement(bodyContent);
+        }
+
+        document.getElementById("resultCount").textContent = `(${data.length.toLocaleString()} rows)`;
+        document.getElementById("preContent").style.display = "block";
     } catch (error) {
         // Handle any errors that occur during query execution
         console.error("Query error:", error);
         showErrorModal("Query error: " + error.message);
+    } finally {
+        if (stmt) {
+            stmt.free();
+        }
     }
 }
 

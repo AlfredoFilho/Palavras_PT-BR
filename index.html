@@ -1,3 +1,4 @@
+<!DOCTYPE html>
 <html lang="pt-BR">
 
 <head>
@@ -11,18 +12,18 @@
     <meta name="keywords" content="Brazil, Brasil, Words, Palavras, PT-BR" />
     <meta name="description" content="Brazilian Portuguese words" />
 
-    <meta name=”twitter:card” content=”summary” />
-    <meta name=”twitter:site” content=”@Alfredo_Albelis“ />
-    <meta name=”twitter:creator” content=”@Alfredo_Albelis“ />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:site" content="@Alfredo_Albelis" />
+    <meta name="twitter:creator" content="@Alfredo_Albelis" />
     <meta name="twitter:image" content="https://alfredofilho.github.io/Palavras_PT-BR/assets/preview.png" />
     <meta name="twitter:image:url" content="https://alfredofilho.github.io/Palavras_PT-BR/assets/preview.png" />
     <meta name="twitter:image:secure_url" content="https://alfredofilho.github.io/Palavras_PT-BR/assets/preview.png" />
     <meta name="twitter:title" content="Palavras_PT-BR" />
     <meta name="twitter:description" content="Brazilian Portuguese words" />
 
-    <meta property="og:type" content="profile" />
+    <meta property="og:type" content="website" />
     <meta property="og:locale" content="pt_BR" />
-    <meta property="og:url" content="https://github.com/AlfredoFilho/Palavras_PT-BR" />
+    <meta property="og:url" content="https://alfredofilho.github.io/Palavras_PT-BR/" />
     <meta property="og:image" content="https://alfredofilho.github.io/Palavras_PT-BR/assets/preview.png" />
     <meta property="og:image:url" content="https://alfredofilho.github.io/Palavras_PT-BR/assets/preview.png" />
     <meta property="og:image:secure_url" content="https://alfredofilho.github.io/Palavras_PT-BR/assets/preview.png" />
@@ -53,8 +54,8 @@
 <body>
     <h3 id="wordsTitle">Palavras do português brasileiro</h3>
     <script>
-        const locale = navigator.language;
-        if (locale !== 'pt-BR') {
+        const locale = (navigator.language || '').toLowerCase();
+        if (!locale.startsWith('pt')) {
             const h3Element = document.getElementById('wordsTitle');
             h3Element.textContent = 'Brazilian Portuguese words';
         }
@@ -83,7 +84,7 @@
     </p>
 
     <pre class="preCodes notranslate" id="preContent" style="display: none;">
-        <span class="titleLang">Result query</span>
+        <span class="titleLang">Result query <span id="resultCount"></span></span>
         <code id="content" class="language-json"></code>
     </pre>
 
