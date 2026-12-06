@@ -95,6 +95,11 @@ input {
     cursor: pointer;
 }
 
+#buttonExecute:disabled {
+    background-color: #9e9e9e;
+    cursor: not-allowed;
+}
+
 #buttonExecute:after {
     content: "";
     background: #f1f1f1;
@@ -236,6 +241,25 @@ th {
     input {
         width: 90%;
     }
+}
+
+#downloadProgress {
+    display: block;
+    margin-bottom: 10px;
+}
+
+#downloadBar {
+    display: block;
+    width: 70%;
+    max-width: 400px;
+    height: 14px;
+    margin: 0 auto 4px auto;
+    accent-color: #4CAF50;
+}
+
+#downloadStatus {
+    font-size: 0.9rem;
+    color: #555;
 }
 
 #totalRows{

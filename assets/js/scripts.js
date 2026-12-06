@@ -73,14 +73,18 @@ async function start() {
             locateFile: (file) => `./assets/js/sql-wasm.wasm`,
         });
 
-        // Fetch the database file
-        const dataPromise = fetch("./Palavras_PT-BR.db").then((res) => res.arrayBuffer());
+        // Fetch the database file, showing download progress
+        const dataPromise = fetchWithProgress("./Palavras_PT-BR.db", updateDownloadProgress);
 
         // Wait for both promises to resolve
-        const [SQL, buf] = await Promise.all([sqlPromise, dataPromise]);
+        const [SQL, bytes] = await Promise.all([sqlPromise, dataPromise]);
+
+        setDownloadStatus(isPortuguese() ? "Abrindo o banco de dados..." : "Opening the database...");
+        // Let the browser paint the status before the (blocking) database open
+        await new Promise((resolve) => setTimeout(resolve, 50));
 
         // Create a new database instance with the fetched data
-        db = new SQL.Database(new Uint8Array(buf));
+        db = new SQL.Database(bytes);
 
         // Get the total number of rows in the "words" table
         var totalRows = undefined
@@ -96,12 +100,100 @@ async function start() {
 
         // Display the total number of rows in the HTML element with id "totalRows"
         document.getElementById("totalRows").textContent = `- ${totalRows.toLocaleString()} rows`;
+        document.getElementById("downloadProgress").style.display = "none";
         button.disabled = false
 
     } catch (error) {
         // Handle any errors that occur during initialization
         console.error("Error initializing the database:", error);
+        setDownloadStatus(isPortuguese() ? "Erro ao carregar o banco de dados." : "Error loading the database.");
         showErrorModal("Error loading the database: " + error.message);
+    }
+}
+
+function isPortuguese() {
+    return (navigator.language || "").toLowerCase().startsWith("pt");
+}
+
+// Total size of an SQLite file, read from its 100-byte header (page size * page count).
+// GitHub Pages serves the file gzipped, so Content-Length is the compressed size and
+// does not match the bytes the stream delivers; the header gives the real total.
+function sqliteSizeFromHeader(bytes) {
+    if (bytes.length < 100) return null;
+    const magic = new TextDecoder().decode(bytes.subarray(0, 15));
+    if (magic !== "SQLite format 3") return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, 100);
+    let pageSize = view.getUint16(16);
+    if (pageSize === 1) pageSize = 65536;
+    const pageCount = view.getUint32(28);
+    return pageSize * pageCount || null;
+}
+
+async function fetchWithProgress(url, onProgress) {
+    const response = await fetch(url);
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status} while downloading ${url}`);
+    }
+
+    // Without streaming support, fall back to a plain download
+    if (!response.body || !response.body.getReader) {
+        return new Uint8Array(await response.arrayBuffer());
+    }
+
+    // Content-Length is only usable when the response is not compressed
+    const length = Number(response.headers.get("Content-Length"));
+    let total = !response.headers.get("Content-Encoding") && length > 0 ? length : null;
+
+    const reader = response.body.getReader();
+    const chunks = [];
+    let received = 0;
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        received += value.length;
+
+        if (total === null && chunks.length === 1) {
+            total = sqliteSizeFromHeader(value);
+        }
+        onProgress(received, total);
+    }
+
+    // Join the chunks into a single array
+    const bytes = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.length;
+    }
+    return bytes;
+}
+
+function formatMB(bytes) {
+    return (bytes / 1024 / 1024).toLocaleString(navigator.language, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+    });
+}
+
+function setDownloadStatus(text) {
+    document.getElementById("downloadStatus").textContent = text;
+}
+
+function updateDownloadProgress(received, total) {
+    const bar = document.getElementById("downloadBar");
+    const label = isPortuguese() ? "Baixando o banco de dados" : "Downloading the database";
+
+    if (total) {
+        const percent = Math.min(100, Math.round((received / total) * 100));
+        bar.max = total;
+        bar.value = Math.min(received, total);
+        setDownloadStatus(`${label}: ${formatMB(received)} / ${formatMB(total)} MB (${percent}%)`);
+    } else {
+        // Unknown total: indeterminate bar, show only what has arrived
+        bar.removeAttribute("value");
+        setDownloadStatus(`${label}: ${formatMB(received)} MB`);
     }
 }
 
