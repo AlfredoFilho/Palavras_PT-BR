@@ -125,7 +125,7 @@ function executeWithLoader() {
 }
 
 const QUERY_LIMIT = 100000;
-const HIGHLIGHT_MAX_ROWS = 1000;
+const HIGHLIGHT_MAX_ROWS = 10000;
 
 // Remove string literals and comments so keyword checks only look at SQL code
 function stripLiteralsAndComments(query) {
