@@ -458120,7 +458120,6 @@ ab-rogáramo-lo
 ab-rogá-lo-ias
 ab-rogá-lo-iam
 ab-rogá-lo-eis
-﻿teriantropia
 zwitteriônico
 zwinglianismo
 zurzi-lo-íeis
@@ -671100,7 +671099,7 @@ ab-rogavam-no
 ab-rogaste-lo
 ab-rogaríamos
 ab-rogaram-no
-﻿machucá-los
+machucá-los
 água-marinha
 água-furtada
 água-ardente
@@ -1176701,7 +1176700,7 @@ ab-rogara-o
 ab-rogam-no
 ab-rogai-lo
 a-histórico
-﻿pró-ativo
+pró-ativo
 água-tinta
 água-forte
 àqueloutro

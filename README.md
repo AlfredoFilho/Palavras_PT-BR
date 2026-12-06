@@ -5,7 +5,7 @@
 
 **Palavras_PT-BR.db**: A sqlite database <br>
 **Palavras_PT-BR.txt**: Text file, one word per line <br>
-**Current number of words:** 1.916.706<br>
+**Current number of words:** 1.916.705<br>
 <hr>
 
 #### Website
